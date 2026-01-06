@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>期末自测题抽题器</title>
+	<style>
+		body{font-family:Segoe UI, Roboto, "Helvetica Neue", Arial;max-width:900px;margin:28px auto;padding:16px;color:#222}
+		.card{border:1px solid #ddd;border-radius:8px;padding:18px;margin-bottom:12px;background:#fff}
+		h1{font-size:20px;margin:0 0 12px}
+		.controls{display:flex;gap:8px;margin-bottom:12px}
+		button{padding:8px 12px;border-radius:6px;border:1px solid #888;background:#f4f4f4;cursor:pointer}
+		button.primary{background:#0b66ff;color:#fff;border-color:#0b66ff}
+		.options{margin-top:12px}
+		.option{display:block;padding:8px;border-radius:6px;border:1px solid transparent;margin-bottom:6px}
+		.option input{margin-right:8px}
+		.explanation{margin-top:12px;padding:12px;background:#f9f9f9;border-radius:6px;border:1px solid #eee}
+		.result{font-weight:700;margin-top:8px}
+		.hidden{display:none}
+	</style>
+</head>
+<body>
+	<div class="card">
+		<h1>期末自测题随机抽题器</h1>
+		<div>说明：每次点击“抽题”会从 8 套题库中随机抽取一道题。答题后会给出解析，点击“下一题”继续。</div>
+	</div>
+
+	<div class="card">
+		<div class="controls">
+			<button id="drawBtn" class="primary">抽题</button>
+			<button id="submitBtn">提交答案</button>
+			<button id="nextBtn" class="hidden">下一题</button>
+			<button id="showAnsBtn">显示正确答案</button>
+		</div>
+
+		<div id="meta" style="color:#666;margin-bottom:8px"></div>
+
+		<div id="questionArea">
+			<div id="questionText" style="font-size:18px;font-weight:600"></div>
+			<div id="options" class="options"></div>
+			<div id="explanation" class="explanation hidden"></div>
+		</div>
+	</div>
+
+	<script>
+		// 这里放入你的 8 套题库。每套题库是一个题目数组。请把示例题替换为真实题目和解析。
+		const banks = [
+			[
+				{id:'1-1',type:'mc',q:'【第1套】示例：下列哪项是 HTML 的标记？',
+				 choices:['<div>','{div}','(div)','[div]'],
+				 answer:0,explain:'HTML 标签使用尖括号，例如 <div>。'}
+			],
+			[
+				{id:'2-1',type:'mc',q:'【第2套】示例：CSS 用于？',
+				 choices:['结构化页面','样式和布局','数据库管理','服务器端脚本'],
+				 answer:1,explain:'CSS (层叠样式表) 用于描述 HTML 元素的呈现样式。'}
+			],
+			[
+				{id:'3-1',type:'mc',q:'【第3套】示例：JS 用于？',
+				 choices:['页面静态内容','页面动态行为','图片格式','网络协议'],
+				 answer:1,explain:'JavaScript 用于在浏览器中实现页面的动态交互和逻辑。'}
+			],
+			[
+				{id:'4-1',type:'mc',q:'【第4套】示例：下列哪项是正确的 HTTP 方法？',
+				 choices:['GET','READ','FETCH','SEND'],
+				 answer:0,explain:'常见 HTTP 方法有 GET、POST、PUT、DELETE 等。'}
+			],
+			[
+				{id:'5-1',type:'mc',q:'【第5套】示例：数据库中用于唯一标识记录的是？',
+				 choices:['外键','索引','主键','视图'],
+				 answer:2,explain:'主键（Primary Key）用于唯一标识表中每一条记录。'}
+			],
+			[
+				{id:'6-1',type:'mc',q:'【第6套】示例：Git 中提交用的命令是？',
+				 choices:['git send','git commit','git put','git save'],
+				 answer:1,explain:'`git commit` 用于把暂存区的修改记录为提交。'}
+			],
+			[
+				{id:'7-1',type:'mc',q:'【第7套】示例：RESTful API 通常使用的格式是？',
+				 choices:['XML','JSON','YAML','CSV'],
+				 answer:1,explain:'现代 REST API 常使用 JSON 作为数据交换格式。'}
+			],
+			[
+				{id:'8-1',type:'mc',q:'【第8套】示例：下列哪项不是编程范式？',
+				 choices:['面向对象','函数式','命令式','网页式'],
+				 answer:3,explain:'"网页式" 不是常见的编程范式。'}
+			]
+		];
+
+		let current = null;
+
+		const drawBtn = document.getElementById('drawBtn');
+		const submitBtn = document.getElementById('submitBtn');
+		const nextBtn = document.getElementById('nextBtn');
+		const showAnsBtn = document.getElementById('showAnsBtn');
+		const meta = document.getElementById('meta');
+		const questionText = document.getElementById('questionText');
+		const optionsDiv = document.getElementById('options');
+		const explanationDiv = document.getElementById('explanation');
+
+		function pickRandomQuestion(){
+			const bankIdx = Math.floor(Math.random()*banks.length);
+			const bank = banks[bankIdx];
+			const qIdx = Math.floor(Math.random()*bank.length);
+			return {bank:bankIdx+1, question:bank[qIdx]};
+		}
+
+		function renderQuestion(qobj){
+			current = qobj;
+			explanationDiv.classList.add('hidden');
+			nextBtn.classList.add('hidden');
+			optionsDiv.innerHTML = '';
+			questionText.textContent = qobj.question.q;
+			meta.textContent = `来自第 ${qobj.bank} 套题库，题号 ${qobj.question.id}`;
+
+			if(qobj.question.type === 'mc'){
+				qobj.question.choices.forEach((c, i)=>{
+					const label = document.createElement('label');
+					label.className = 'option';
+					label.innerHTML = `<input type="radio" name="opt" value="${i}"> ${c}`;
+					optionsDiv.appendChild(label);
+				});
+			} else {
+				const input = document.createElement('input');
+				input.type='text';input.style.width='100%';input.placeholder='请输入你的答案（回车后可提交）';
+				input.addEventListener('keydown', (e)=>{if(e.key==='Enter') submitAnswer();});
+				optionsDiv.appendChild(input);
+			}
+		}
+
+		function submitAnswer(){
+			if(!current) return alert('请先抽题');
+			const q = current.question;
+			let userAns = null;
+			if(q.type === 'mc'){
+				const sel = document.querySelector('input[name="opt"]:checked');
+				if(!sel) return alert('请选择一个选项');
+				userAns = Number(sel.value);
+			} else {
+				const val = optionsDiv.querySelector('input').value.trim();
+				if(val==='') return alert('请输入答案');
+				userAns = val;
+			}
+
+			// 判断
+			let correct = false;
+			if(q.type === 'mc') correct = (userAns === q.answer);
+			else correct = (String(userAns).toLowerCase() === String(q.answer).toLowerCase());
+
+			explanationDiv.classList.remove('hidden');
+			explanationDiv.innerHTML = `<div class="result">回答：${correct?'<span style="color:green">正确</span>':'<span style="color:red">错误</span>'}</div>
+			<div style="margin-top:8px">正确答案：${formatAnswer(q)}</div>
+			<div style="margin-top:8px;color:#333">解析：${q.explain || '无'}</div>`;
+
+			nextBtn.classList.remove('hidden');
+		}
+
+		function formatAnswer(q){
+			if(q.type==='mc') return `${q.choices[q.answer]} （选项 ${q.answer+1}）`;
+			return q.answer;
+		}
+
+		drawBtn.addEventListener('click', ()=>{
+			const picked = pickRandomQuestion();
+			renderQuestion(picked);
+		});
+
+		submitBtn.addEventListener('click', submitAnswer);
+
+		nextBtn.addEventListener('click', ()=>{
+			const picked = pickRandomQuestion();
+			renderQuestion(picked);
+		});
+
+		showAnsBtn.addEventListener('click', ()=>{
+			if(!current) return alert('请先抽题');
+			const q = current.question;
+			alert('正确答案：' + formatAnswer(q) + '\n\n解析：' + (q.explain||'无'));
+		});
+
+		// 可选：按键快捷操作
+		document.addEventListener('keydown', (e)=>{
+			if(e.key === ' ') { e.preventDefault(); drawBtn.click(); }
+			if(e.key === 'Enter') { e.preventDefault(); submitBtn.click(); }
+		});
+	</script>
+</body>
+</html>
+
